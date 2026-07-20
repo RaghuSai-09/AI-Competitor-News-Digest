@@ -79,5 +79,4 @@ Before submission, the workflow was executed end-to-end and the execution data w
 
 - `workflow.json` — exported n8n workflow
 - `README.md` — this file
-- `screenshots/` — canvas view and a sample digest email
-- `chat-history.md` (or link) — AI assistance chat log
+
