@@ -4,6 +4,9 @@ An n8n workflow that automatically monitors AI/automation industry news on a wee
 
 Built as a take-home assignment for the Junior AI Engineer role at FocusKPI.
 
+<img width="1662" height="1027" alt="image" src="https://github.com/user-attachments/assets/bca15414-5ee2-4e84-b62a-b703bb96a474" />
+
+
 ## What it does
 
 Every Monday at 9 AM, the workflow:
