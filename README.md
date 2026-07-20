@@ -73,9 +73,7 @@ Before submission, the workflow was executed end-to-end and the execution data w
 - The AI summarization output shape matches what the formatting code expects
 - The email sends successfully
 
-## AI tools used in building this
 
-Built with help from **Claude (Sonnet 5, via claude.ai)** for architecture planning, RSS-parsing and formatting code, prompt design, and debugging — including live execution testing against this workflow through Claude's n8n connector, which surfaced the per-source-cap bug and the markdown-header formatting bug described above. Full chat history is included in this repo (`chat-history.md` / linked separately).
 
 ## Files in this repo
 
