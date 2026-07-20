@@ -1,0 +1,378 @@
+{
+  "name": "AI-Powered Competitor News Monitor & Weekly Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "53ac897c-86c0-4808-bee0-7ebdfd01cff6",
+      "name": "Every Monday 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -80,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://techcrunch.com/tag/artificial-intelligence/feed/",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "00a2250e-cc59-4096-aef8-d8f8a9a84e8f",
+      "name": "Fetch Feed 1 (TechCrunch AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "32e7d62e-be57-4de2-b949-fa1fbdf8c7f0",
+      "name": "Parse Feed 1",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "31fdc477-c875-4612-9e3f-952e5760cc30",
+      "name": "Merge Feeds",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://feeds.feedburner.com/venturebeat/SZYF",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "1885105c-1a05-4ef1-b276-d44bbc6df414",
+      "name": "Fetch Feed 2 (VentureBeat AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "36615686-914e-4c88-92a4-46813513b25b",
+      "name": "Parse Feed 2",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        448,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const stripHtml = (s) => (s || '').toString().replace(/<[^>]*>/g, '').replace(/\\s+/g, ' ').trim();\nconst articles = [];\nfor (const item of $input.all()) {\n  const channel = item.json && item.json.rss && item.json.rss.channel;\n  if (!channel) continue;\n  const feedName = stripHtml(channel.title) || 'Unknown source';\n  let entries = channel.item || [];\n  if (!Array.isArray(entries)) entries = [entries];\n  for (const e of entries) {\n    if (!e) continue;\n    articles.push({\n      source: feedName,\n      title: stripHtml(e.title),\n      link: (e.link || '').toString().trim(),\n      summary: stripHtml(e.description || e['content:encoded'] || ''),\n      pubDate: (e.pubDate || '').toString().trim(),\n    });\n  }\n}\n\n// Cap articles PER SOURCE first, so no single feed can crowd out the others\nconst perSourceCap = 5;\nconst bySource = {};\nfor (const a of articles) {\n  bySource[a.source] = bySource[a.source] || [];\n  if (bySource[a.source].length < perSourceCap) bySource[a.source].push(a);\n}\nconst top = Object.values(bySource).flat();\n\nconst combinedText = top\n  .map((a, i) => `${i + 1}. [${a.source}] ${a.title}\\n${a.summary}\\nLink: ${a.link}`)\n  .join('\\n\\n');\n\nreturn [{\n  json: {\n    articleCount: top.length,\n    articles: top,\n    combinedText: combinedText || 'No articles were found this week.',\n  },\n}];"
+      },
+      "id": "a7ccca89-a495-4a37-b5d7-0992146b37ce",
+      "name": "Combine Articles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a competitive-intelligence analyst. From the provided AI / automation industry news items, write a concise executive digest. Output exactly: (1) a one-paragraph overview (2-3 sentences), then (2) a section titled \"Key Takeaways\" with 3 to 5 bullet points, each a single crisp sentence highlighting the most strategically relevant developments. Use plain text with \"-\" bullets. Do not invent facts beyond the provided items."
+            },
+            {
+              "content": "=This week's news items:\n\n{{ $json.combinedText }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 900,
+          "temperature": 0.4
+        }
+      },
+      "id": "845d8649-b624-4282-84ad-b01359cc43f5",
+      "name": "Summarise News",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        96
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "UMreFecffV5tuBji",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ai = $input.first().json;\nlet summaryText = '';\ntry {\n  summaryText = ai.output[0].content[0].text;\n} catch (e) {\n  summaryText = 'Summary unavailable.';\n}\n\nconst meta = $('Combine Articles').first().json;\nconst articles = meta.articles || [];\n\nconst dateStr = new Date().toLocaleDateString('en-US', {\n  year: 'numeric', month: 'long', day: 'numeric',\n});\n\nconst sources = [...new Set(articles.map(a => a.source))];\n\nconst esc = (s) => (s || '').toString()\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\n// Convert the AI plain-text summary into simple HTML paragraphs/bullets.\nconst lines = summaryText.trim().split('\\n');\nlet summaryHtml = '';\nlet inList = false;\nfor (const raw of lines) {\n  const line = raw.trim();\n  if (!line) continue;\n\n  // Markdown section headers (e.g. \"**Key Takeaways:**\") are not bullets — render as headings\n  if (/^\\*\\*.*\\*\\*:?$/.test(line)) {\n    if (inList) { summaryHtml += '</ul>'; inList = false; }\n    summaryHtml += `<h4>${esc(line.replace(/\\*\\*/g, ''))}</h4>`;\n    continue;\n  }\n\n  if (line.startsWith('-') || line.startsWith('•') || line.startsWith('*')) {\n    if (!inList) { summaryHtml += '<ul>'; inList = true; }\n    summaryHtml += `<li>${esc(line.replace(/^[-•*]\\s*/, ''))}</li>`;\n  } else {\n    if (inList) { summaryHtml += '</ul>'; inList = false; }\n    summaryHtml += `<p>${esc(line)}</p>`;\n  }\n}\nif (inList) summaryHtml += '</ul>';\n\nconst articlesHtml = articles\n  .map(a => `<li><a href=\"${esc(a.link)}\">${esc(a.title)}</a> &mdash; <em>${esc(a.source)}</em></li>`)\n  .join('');\n\nconst digestHtml = `\n<div style=\"font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;line-height:1.5;\">\n  <h2 style=\"margin-bottom:4px;\">Weekly Competitor &amp; Industry News Digest</h2>\n  <p style=\"color:#666;margin-top:0;\">${dateStr} &middot; ${meta.articleCount || 0} articles from ${sources.length} source${sources.length === 1 ? '' : 's'}</p>\n  ${summaryHtml}\n  <h3>Articles Reviewed</h3>\n  <ul>${articlesHtml}</ul>\n</div>`.trim();\n\nconst subject = `Weekly AI & Industry News Digest — ${dateStr}`;\n\nreturn [{ json: { digestHtml, subject, dateStr, articleCount: meta.articleCount || 0 } }];"
+      },
+      "id": "56eb62a1-9fae-4974-aa4a-8d9e80be9d76",
+      "name": "Format Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "kosanari@mail.uc.edu",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.digestHtml }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c61f20cb-7631-4cc4-a2d6-29235d357d25",
+      "name": "Send Digest Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        96
+      ],
+      "webhookId": "5414b594-7f1e-49cd-be8b-60923372a615",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "cf5JXOzjZSbUVqFQ",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://huggingface.co/blog/feed.xml",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        224,
+        400
+      ],
+      "id": "f134fbb0-a762-49ce-8a47-d927cbb7eab2",
+      "name": "Fetch Feed 3  (Hugging Face)"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        448,
+        400
+      ],
+      "id": "a605aeb2-53c7-41ac-bcc7-fb9ad968e20c",
+      "name": "Parse Feed 3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every Monday 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Fetch Feed 1 (TechCrunch AI)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Feed 2 (VentureBeat AI)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Feed 3  (Hugging Face)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Feed 1 (TechCrunch AI)": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed 1": {
+      "main": [
+        [
+          {
+            "node": "Merge Feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Feeds": {
+      "main": [
+        [
+          {
+            "node": "Combine Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Feed 2 (VentureBeat AI)": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed 2": {
+      "main": [
+        [
+          {
+            "node": "Merge Feeds",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Combine Articles": {
+      "main": [
+        [
+          {
+            "node": "Summarise News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise News": {
+      "main": [
+        [
+          {
+            "node": "Format Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Digest Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Feed 3  (Hugging Face)": {
+      "main": [
+        [
+          {
+            "node": "Parse Feed 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Feed 3": {
+      "main": [
+        [
+          {
+            "node": "Merge Feeds",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "4c37d781-ff84-46fb-9327-b1027224369f",
+  "meta": {
+    "instanceId": "b7386ca68f688462a7402e3889df53db218f906ab625df70e016c71a8daa90a9"
+  },
+  "nodeGroups": [],
+  "id": "Lm8VWPLzMQo4wsli",
+  "tags": []
+}
